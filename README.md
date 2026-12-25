@@ -9,6 +9,8 @@ La pantalla sigue el formato de una planilla Time Box: prioridades del día, des
 
 Las cajas que no se empezaron en días anteriores pasan solas al día de hoy, con su objetivo.
 
+La pestaña Historial muestra la semana o el mes: lo planificado contra lo realizado, día por día y por área, y la lista de cajas cerradas. Desde ahí se baja una planilla CSV (una fila por caja, se abre en Excel o Google Sheets) y un respaldo en archivo que se vuelve a cargar en otro equipo. En GitHub Pages los datos viven solo en el navegador, así que conviene bajar un respaldo cada tanto.
+
 Incluye temporizador con aviso, copia de franjas de un día a otro y resumen de lo reservado, lo planeado y lo logrado.
 
 Los datos se guardan en el navegador del dispositivo (localStorage).

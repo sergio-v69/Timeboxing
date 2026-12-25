@@ -20,7 +20,7 @@ h1{font:400 clamp(32px,8vw,52px)/1.05 "Archivo Black",sans-serif;margin:6px 0 0;
 h2{font-size:20px;font-weight:700;margin:0 0 8px}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .tabs{display:flex;gap:4px;background:var(--plane2);padding:4px;border-radius:12px}
-.tabs button{min-height:40px;padding:0 16px;border-radius:9px;font-weight:600;color:var(--mute)}
+.tabs button{min-height:40px;padding:0 12px;border-radius:9px;font-weight:600;color:var(--mute)}
 .tabs button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px #0002}
 .datenav{display:flex;align-items:center;gap:6px;margin:12px 0 0;padding-bottom:6px;border-bottom:3px solid var(--line)}
 .datenav .dl{font-weight:700;font-size:18px;margin-right:4px}
@@ -109,6 +109,14 @@ details.det summary{font-weight:700;font-size:20px;cursor:pointer;min-height:44p
 .ib.y{background:var(--acc);color:var(--accink)}
 .bar{height:6px;background:var(--plane2);border-radius:3px;margin-top:6px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--ink)}
+.hisnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 16px}
+.hisnav .lbl{flex:1;min-width:160px;font-weight:700;font-size:17px}
+.hisnav>button{min-width:44px;min-height:44px;border-radius:12px;background:var(--plane2);font-weight:700;font-size:18px}
+#vHis h2{margin-top:22px}
+.hl{list-style:none;margin:0;padding:0}
+.hl li{padding:10px 0;border-bottom:1px solid var(--plane2);font-size:15px}
+.hl li .meta{font-size:14px;color:var(--mute)}
+.data .row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .empty{padding:14px 0;color:var(--mute);margin:0}
 .warn{color:var(--bad);font-size:14px;margin:6px 0 0}
 .dock{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 35%);display:flex;justify-content:flex-end;gap:8px;z-index:5;pointer-events:none}
@@ -156,6 +164,7 @@ textarea{min-height:72px;resize:vertical}
     <div class="tabs" role="group" aria-label="Vista">
       <button id="tabHoy" aria-pressed="true">Día</button>
       <button id="tabRes" aria-pressed="false">Resumen</button>
+      <button id="tabHis" aria-pressed="false">Historial</button>
     </div>
   </div>
 
@@ -223,6 +232,33 @@ textarea{min-height:72px;resize:vertical}
     <p style="margin:0 0 10px;color:var(--mute)">Texto listo para pegar en tu planilla o en una nota.</p>
     <div class="row"><button class="btn" id="copyBtn">Copiar resumen</button></div>
     <pre id="sumTxt" style="white-space:pre-wrap;background:var(--plane2);border-radius:12px;padding:14px;font:14px/1.5 'Hanken Grotesk',sans-serif;margin-top:12px"></pre>
+  </section>
+
+  <section id="vHis" hidden>
+    <div class="hisnav">
+      <button id="hPrev" aria-label="Período anterior">‹</button>
+      <div class="lbl" id="hLbl"></div>
+      <button id="hNext" aria-label="Período siguiente">›</button>
+      <div class="tabs" role="group" aria-label="Período">
+        <button id="hSem" aria-pressed="true">Semana</button>
+        <button id="hMes" aria-pressed="false">Mes</button>
+      </div>
+    </div>
+    <div class="kpis" id="hKpis"></div>
+    <h2>Día por día</h2>
+    <div class="legend" style="margin-bottom:8px"><span><i style="border:1.5px solid var(--thin)"></i>Reservado en franjas</span><span><i style="background:var(--plane)"></i>Planeado en cajas</span><span><i style="background:var(--ink)"></i>Logrado</span></div>
+    <div id="hDays"></div>
+    <h2>Por área</h2>
+    <div id="hAreas"></div>
+    <h2>Lo realizado</h2>
+    <ul class="hl" id="hList"></ul>
+    <h2>Tus datos</h2>
+    <div class="data">
+      <p style="margin:0;color:var(--mute)" id="hDataNote"></p>
+      <div class="row"><button class="btn" id="csvPer">Planilla de este período</button><button class="btn g" id="csvAll">Planilla completa</button></div>
+      <p style="margin:12px 0 0;color:var(--mute)">Respaldo: un archivo con todo lo que cargaste, para guardarlo o pasarlo a otro equipo. Al cargarlo, se suman los días que faltan y los que tenías más nuevos quedan como estaban.</p>
+      <div class="row"><button class="btn" id="bakSave">Bajar respaldo</button><button class="btn g" id="bakLoad">Cargar respaldo</button><input type="file" id="bakFile" accept=".json,application/json" hidden></div>
+    </div>
   </section>
 </main>
 
@@ -470,10 +506,11 @@ function render(){
   const rel=cur===today?'hoy, ':cur===dkey(new Date(Date.now()+864e5))?'mañana, ':cur===dkey(new Date(Date.now()-864e5))?'ayer, ':'';
   $('dateLbl').textContent=rel+d.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
   $('todayD').hidden=cur===today;
-  $('vHoy').hidden=view!=='hoy'; $('vRes').hidden=view!=='res';
-  $('tabHoy').setAttribute('aria-pressed',view==='hoy'); $('tabRes').setAttribute('aria-pressed',view==='res');
+  $('vHoy').hidden=view!=='hoy'; $('vRes').hidden=view!=='res'; $('vHis').hidden=view!=='his';
+  $('tabHoy').setAttribute('aria-pressed',view==='hoy'); $('tabRes').setAttribute('aria-pressed',view==='res'); $('tabHis').setAttribute('aria-pressed',view==='his');
   $('dock').hidden=view!=='hoy';
-  if(view==='hoy'){renderSheet();renderNow();renderGrid();renderAgenda()}else renderRes();
+  document.querySelector('.datenav').hidden=view==='his';
+  if(view==='hoy'){renderSheet();renderNow();renderGrid();renderAgenda()}else if(view==='res')renderRes();else renderHis();
 }
 
 function renderSheet(){
@@ -691,6 +728,94 @@ function summaryText(k){
   const notes=Object.entries(days[k]?.cells||{}).filter(([,c])=>c.t).sort();
   if(notes.length){lines.push('','Notas en la grilla');notes.forEach(([t,c])=>lines.push(`  ${t} · ${c.t}`))}
   return lines.join('\n');
+}
+
+/* ---------- historial, planilla y respaldo ---------- */
+let hisMode='sem', hisRef=null;
+function hisRange(){
+  const r=parseD(hisRef||cur);let a,b;
+  if(hisMode==='sem'){a=new Date(r);a.setDate(a.getDate()-((a.getDay()+6)%7));b=new Date(a);b.setDate(b.getDate()+6)}
+  else{a=new Date(r.getFullYear(),r.getMonth(),1);b=new Date(r.getFullYear(),r.getMonth()+1,0)}
+  const ks=[];for(const d=new Date(a);d<=b;d.setDate(d.getDate()+1))ks.push(dkey(d));
+  return{a,b,ks};
+}
+function renderHis(){
+  const {a,b,ks}=hisRange();
+  const o={day:'numeric',month:'short'};
+  $('hLbl').textContent=hisMode==='sem'?a.toLocaleDateString('es-AR',o)+' al '+b.toLocaleDateString('es-AR',o):a.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+  $('hSem').setAttribute('aria-pressed',hisMode==='sem');$('hMes').setAttribute('aria-pressed',hisMode==='mes');
+  const ss=ks.map(k=>[k,stats(k)]);
+  const sum=f=>ss.reduce((x,[,s])=>x+f(s),0);
+  const plan=sum(s=>s.plan),got=sum(s=>s.got),real=sum(s=>s.real),res=sum(s=>s.res);
+  const nb=sum(s=>s.bs.length),nd=sum(s=>s.done.length),pr=sum(s=>s.pr.length),pok=sum(s=>s.prOk);
+  const act=ss.filter(([,s])=>s.bs.length||s.fs.length).length;
+  $('hKpis').innerHTML=[
+    ['main',plan?Math.round(got/plan*100)+'%':'—','del tiempo en cajas se convirtió en avance'],
+    ['',fmtDur(plan),'planeados en cajas'],
+    ['',fmtDur(real),'de foco real'],
+    ['',nd+' / '+nb,'cajas cerradas'],
+    ['',pr?pok+' / '+pr:'—','prioridades cumplidas'],
+    ['',fmtDur(res),'reservados en franjas'],
+    ['',act+' / '+ks.length,'días con algo cargado']
+  ].map(([c,v,l])=>`<div class="kpi ${c}"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
+  const mx=Math.max(1,...ss.map(([,s])=>Math.max(s.plan,s.res)));
+  $('hDays').innerHTML=ss.map(([k,st])=>{const d=parseD(k);return`<div class="hb"><span style="text-transform:capitalize">${d.toLocaleDateString('es-AR',{weekday:'short',day:'numeric'})}</span><div class="tr2"><i style="width:${st.plan/mx*100}%"></i><b style="width:${st.got/mx*100}%"></b>${st.res?`<s style="width:${st.res/mx*100}%"></s>`:''}</div><span class="n">${st.plan?Math.round(st.got/st.plan*100)+'% de '+fmtDur(st.plan):'—'}</span></div>`}).join('');
+  const ar={};
+  for(const [,s] of ss)for(const x of s.bs){if(gone(x))continue;const n=x.area||'Sin área';const r=ar[n]||(ar[n]={p:0,g:0,c:0});r.p+=x.dur;r.c++;if(x.status==='done')r.g+=x.dur*x.progress/100}
+  const rows=Object.entries(ar).sort((p,q)=>q[1].p-p[1].p);
+  const amx=Math.max(1,...rows.map(([,r])=>r.p));
+  $('hAreas').innerHTML=rows.length?rows.map(([n,r])=>`<div class="hb"><span>${esc(n)}</span><div class="tr2"><i style="width:${r.p/amx*100}%"></i><b style="width:${r.g/amx*100}%"></b></div><span class="n">${Math.round(r.g/r.p*100)}% de ${fmtDur(r.p)}</span></div>`).join(''):'<p class="empty">Sin cajas en este período.</p>';
+  const items=[];
+  for(const [k,s] of ss.slice().reverse())for(const x of s.bs.slice().sort((p,q)=>toMin(q.start)-toMin(p.start)))if(x.status==='done'||x.status==='skip')items.push([k,x]);
+  $('hList').innerHTML=items.length?items.map(([k,x])=>`<li><b>${esc(x.task)}</b> · ${x.status==='done'?x.progress+'%':'no se hizo'}<div class="meta" style="text-transform:none">${esc(parseD(k).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'}))} · ${esc(x.start)} · ${esc(fmtDur(x.status==='done'?actualMin(x)||x.dur:x.dur))}${x.area?' · '+esc(x.area):''}</div>${x.goal?`<div class="meta">Objetivo: ${esc(x.goal)}</div>`:''}${x.note?`<div class="meta">Hecho: ${esc(x.note)}</div>`:''}${x.next?`<div class="meta">Sigue: ${esc(x.next)}</div>`:''}</li>`).join(''):'<li class="empty">Todavía no cerraste cajas en este período.</li>';
+  $('hDataNote').textContent=remoteMode?'La planilla se abre en Excel o Google Sheets, con una fila por caja: lo planificado y lo realizado.':'La planilla se abre en Excel o Google Sheets, con una fila por caja. En esta página los datos viven solo en este navegador, así que conviene bajar un respaldo de vez en cuando.';
+}
+const hm=ts=>{if(!ts)return'';const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const ST={plan:'Pendiente',run:'En curso',eval:'Falta evaluar',done:'Hecha',skip:'No se hizo',moved:'Pasó al día siguiente'};
+function csvFor(ks){
+  const q=v=>{v=String(v??'');return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const H=['Fecha','Día','Franja','Área','Tarea','Objetivo','Inicio planeado','Fin planeado','Minutos planeados','Estado','Inicio real','Fin real','Minutos reales','% logrado','Hecho','Sigue','Terminada antes','Reprogramada','Viene del'];
+  const L=[H.join(';')];
+  for(const k of ks){
+    if(!days[k])continue;
+    const wd=parseD(k).toLocaleDateString('es-AR',{weekday:'long'});
+    for(const b of blocksOf(k)){
+      const st=b.status==='plan'&&isLate(k,b)?'Sin hacer':ST[b.status]||b.status;
+      L.push([k,wd,frById(k,b.fr)?.name||'',b.area||'',b.task||'',b.goal||'',b.start,toHM(toMin(b.start)+b.dur),b.dur,st,hm(b.startedAt),hm(b.endedAt),b.startedAt&&b.endedAt?Math.round(actualMin(b)):'',b.status==='done'?b.progress:'',b.note||'',b.next||'',b.status==='done'?(b.interrupted?'Sí':'No'):'',b.resched?'Sí':'',b.carried||''].map(q).join(';'));
+    }
+  }
+  return L;
+}
+let dl=null;
+(async()=>{try{if(window.claude?.use)dl=await claude.use('downloads')}catch(e){}})();
+async function saveFile(name,text,mime){
+  if(remoteMode){
+    if(!dl){toast('Esta vista no deja bajar archivos. Abrila desde el navegador de la compu.');return false}
+    try{await dl.save({filename:name,data:text});toast('Archivo listo: '+name);return true}
+    catch(e){const c=e?.code;toast(c==='declined'?'No se bajó el archivo':c==='host_unavailable'?'La app no deja bajar archivos. Abrila desde un navegador.':c==='rate_limited'?'Esperá un momento y probá de nuevo':'No se pudo bajar el archivo');return false}
+  }
+  try{const u=URL.createObjectURL(new Blob([text],{type:mime}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Archivo listo: '+name);return true}
+  catch(e){toast('No se pudo bajar el archivo');return false}
+}
+function exportCsv(ks,name){
+  const L=csvFor(ks);
+  if(L.length<2){toast('No hay cajas para exportar en ese rango');return}
+  saveFile(name,'\ufeff'+L.join('\r\n'),'text/csv');
+}
+function backupText(){return JSON.stringify({app:'timeboxing',version:1,exported:new Date().toISOString(),days},null,1)}
+function importBackup(txt){
+  let o;try{o=JSON.parse(txt)}catch(e){toast('El archivo no es un respaldo válido');return}
+  const src=o&&typeof o==='object'&&o.days&&typeof o.days==='object'?o.days:null;
+  if(!src){toast('El archivo no es un respaldo de esta app');return}
+  let add=0,keep=0;
+  for(const [k,v] of Object.entries(src)){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!v||typeof v!=='object'||!Array.isArray(v.blocks))continue;
+    const L=days[k];
+    if(!L||(v.updatedAt||0)>(L.updatedAt||0)){days[k]=JSON.parse(JSON.stringify({...v,day:k}));day(k);persist(k);add++}
+    else keep++;
+  }
+  render();
+  toast(add?(add===1?'Se cargó 1 día':`Se cargaron ${add} días`)+(keep?`; ${keep} ya estaba${keep===1?'':'n'} al día`:''):'No había nada nuevo en el respaldo');
 }
 
 let actx=null;
@@ -912,6 +1037,16 @@ document.addEventListener('click',e=>{
 });
 $('tabHoy').onclick=()=>{view='hoy';render()};
 $('tabRes').onclick=()=>{view='res';render()};
+$('tabHis').onclick=()=>{view='his';hisRef=hisRef||cur;render()};
+$('hSem').onclick=()=>{hisMode='sem';render()};
+$('hMes').onclick=()=>{hisMode='mes';render()};
+const hShift=n=>{const d=parseD(hisRef||cur);if(hisMode==='sem')d.setDate(d.getDate()+7*n);else{d.setDate(1);d.setMonth(d.getMonth()+n)}hisRef=dkey(d);render()};
+$('hPrev').onclick=()=>hShift(-1);$('hNext').onclick=()=>hShift(1);
+$('csvPer').onclick=()=>{const {ks}=hisRange();exportCsv(ks,'timeboxing-'+ks[0]+'-al-'+ks[ks.length-1]+'.csv')};
+$('csvAll').onclick=()=>exportCsv(Object.keys(days).sort(),'timeboxing-completo-'+dkey(new Date())+'.csv');
+$('bakSave').onclick=()=>saveFile('timeboxing-respaldo-'+dkey(new Date())+'.json',backupText(),'application/json');
+$('bakLoad').onclick=()=>$('bakFile').click();
+$('bakFile').onchange=e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=()=>importBackup(String(r.result||''));r.onerror=()=>toast('No se pudo leer el archivo');r.readAsText(f)};
 const shift=n=>{const d=parseD(cur);d.setDate(d.getDate()+n);cur=dkey(d);render()};
 $('prevD').onclick=()=>shift(-1);$('nextD').onclick=()=>shift(1);
 $('todayD').onclick=()=>{cur=dkey(new Date());render()};
@@ -938,13 +1073,13 @@ $('copyBtn').onclick=()=>{navigator.clipboard?.writeText(summaryText(cur)).then(
 function pendingEval(){if($('dlgEval').open||anyOpen())return;for(const k in days){const b=(days[k].blocks||[]).find(x=>x.status==='eval');if(b){openEval(b.id,!b.interrupted);return}}}
 
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({view,cur,paintColor,
+hot?.snapshot?.(()=>({view,cur,paintColor,hisMode,hisRef,
   blk:$('dlgBlock').open?{editId,fr:$('fFr').value,task:$('fTask').value,goal:$('fGoal').value,area:$('fArea').value,start:$('fStart').value,dur:$('fDur').value}:null,
   frm:$('dlgFr').open?{editFr,name:$('rName').value,area:$('rArea').value,start:$('rStart').value,end:$('rEnd').value,note:$('rNote').value,color:frColor}:null,
   ev:$('dlgEval').open?{evalId,evalPct,note:$('eNote').value,next:$('eNext').value}:null}));
 function start(h){
   h=h||{};
-  if(h.view)view=h.view; if(h.cur)cur=h.cur; if(h.paintColor!==undefined)paintColor=h.paintColor;
+  if(h.view)view=h.view; if(h.cur)cur=h.cur; if(h.hisMode)hisMode=h.hisMode; if(h.hisRef)hisRef=h.hisRef; if(h.paintColor!==undefined)paintColor=h.paintColor;
   render();
   if(h.blk){openBlock(h.blk.editId&&findB(h.blk.editId)?h.blk.editId:null,{fr:h.blk.fr,start:h.blk.start});$('fTask').value=h.blk.task||'';$('fGoal').value=h.blk.goal||'';$('fArea').value=h.blk.area||'Diaria';if(h.blk.dur)$('fDur').value=h.blk.dur;syncDurChips();checkOverlap();return}
   if(h.frm){openFr(h.frm.editFr&&frById(cur,h.frm.editFr)?h.frm.editFr:null,h.frm);$('rName').value=h.frm.name||'';checkFr();return}
