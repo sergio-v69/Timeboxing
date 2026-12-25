@@ -361,6 +361,7 @@ const frOf=k=>(days[k]?.franjas||[]).slice().sort((a,b)=>toMin(a.start)-toMin(b.
 const frById=(k,id)=>(days[k]?.franjas||[]).find(f=>f.id===id);
 const findB=id=>{for(const k in days){const b=(days[k].blocks||[]).find(x=>x.id===id);if(b)return{k,b}}return null};
 const activeB=()=>{for(const k in days){const b=(days[k].blocks||[]).find(x=>x.status==='run');if(b)return{k,b}}return null};
+const gone=b=>b.status==='skip'||b.status==='moved';
 const endAt=b=>b.startedAt+b.dur*60000;
 const frLen=f=>Math.max(0,toMin(f.end)-toMin(f.start));
 const boxesIn=(k,f)=>blocksOf(k).filter(b=>b.fr===f.id);
@@ -415,7 +416,7 @@ function minOfTs(ts){const d=new Date(ts);return d.getHours()*60+d.getMinutes()}
 function boxEnd(b){return (b.status==='done'||b.status==='eval')&&b.endedAt?minOfTs(b.endedAt):toMin(b.start)+b.dur}
 function nextFree(k,dur,frId){
   const f=frId?frById(k,frId):null;
-  let bs=blocksOf(k).filter(b=>b.status!=='skip');
+  let bs=blocksOf(k).filter(b=>!gone(b));
   if(f)bs=bs.filter(b=>b.fr===f.id);
   let t=bs.length?Math.max(...bs.map(boxEnd)):(f?toMin(f.start):9*60);
   if(f)t=Math.max(t,toMin(f.start));
@@ -425,7 +426,7 @@ function nextFree(k,dur,frId){
 function frAt(k,min){return frOf(k).find(f=>min>=toMin(f.start)&&min<toMin(f.end))}
 function overlaps(k,start,dur,exceptId){
   const s=toMin(start),e=s+dur;
-  return blocksOf(k).filter(b=>b.id!==exceptId&&b.status!=='skip'&&s<toMin(b.start)+b.dur&&toMin(b.start)<e);
+  return blocksOf(k).filter(b=>b.id!==exceptId&&!gone(b)&&s<toMin(b.start)+b.dur&&toMin(b.start)<e);
 }
 function isLate(k,b){
   if(b.status!=='plan')return false;
@@ -435,9 +436,35 @@ function isLate(k,b){
   return nowMin()>toMin(b.start)+b.dur;
 }
 function actualMin(b){return b.startedAt&&b.endedAt?Math.max(1,(b.endedAt-b.startedAt)/60000):0}
-const boxesAt=(k,s)=>blocksOf(k).filter(b=>b.status!=='skip'&&toMin(b.start)<s+30&&toMin(b.start)+b.dur>s);
+const boxesAt=(k,s)=>blocksOf(k).filter(b=>!gone(b)&&toMin(b.start)<s+30&&toMin(b.start)+b.dur>s);
 
+/* cajas sin empezar de días anteriores pasan solas a hoy */
+function carryOver(){
+  const today=dkey(new Date());
+  const moved=[];
+  for(const k of Object.keys(days).sort()){
+    if(k>=today)continue;
+    for(const b of (days[k].blocks||[])){
+      if(b.status!=='plan')continue;
+      b.status='moved';b.movedTo=today;
+      const id='c'+b.id, t=day(today);
+      if(!t.blocks.some(x=>x.id===id)){
+        let st=b.start;
+        if(toMin(st)<nowMin()||overlaps(today,st,b.dur).length)st=toHM(nextFree(today,b.dur));
+        t.blocks.push({id,task:b.task,goal:b.goal,area:b.area,start:st,dur:b.dur,status:'plan',from:b.id,carried:b.carried||k,fr:frAt(today,toMin(st))?.id||''});
+      }
+      moved.push(k);
+    }
+  }
+  if(!moved.length)return;
+  for(const k of new Set(moved))persist(k);
+  persist(today);
+  toast(moved.length===1?'Pasó a hoy 1 caja sin terminar':'Pasaron a hoy '+moved.length+' cajas sin terminar');
+}
+let lastDay=dkey(new Date());
+const remoteMode=!!window.claude?.use;
 function render(){
+  if(remoteReady||!remoteMode){const t=dkey(new Date());if(t!==lastDay){if(cur===lastDay)cur=t;lastDay=t}carryOver()}
   const today=dkey(new Date());
   const d=parseD(cur);
   const rel=cur===today?'hoy, ':cur===dkey(new Date(Date.now()+864e5))?'mañana, ':cur===dkey(new Date(Date.now()-864e5))?'ayer, ':'';
@@ -572,16 +599,18 @@ function boxRow(b){
     extra=`<div class="bar"><i style="width:${b.progress}%"></i></div>`+(b.note?`<div class="meta">Hecho: ${esc(b.note)}</div>`:'')+(b.next?`<div class="meta"><b>Sigue:</b> ${esc(b.next)}</div>`:'')+`<div class="meta">Real: ${toHM(minOfTs(b.startedAt))}–${toHM(minOfTs(b.endedAt))} · ${fmtDur(actualMin(b))}</div>`;
   }
   else if(b.status==='skip'){tag='<span class="tag">No se hizo</span>'}
+  else if(b.status==='moved'){tag=`<span class="tag">Pasó al ${esc(b.movedTo?parseD(b.movedTo).toLocaleDateString('es-AR',{weekday:'short',day:'numeric'}):'día siguiente')}</span>`}
   else if(b.status==='eval'){tag='<span class="tag late">Falta evaluar</span>';acts=`<button class="ib y" data-act="eval" data-id="${b.id}">Evaluar</button>`}
   else if(late){tag='<span class="tag late">Se pasó la hora</span>';acts=`<button class="ib" data-act="move" data-id="${b.id}">Reprogramar</button><button class="ib" data-act="skip" data-id="${b.id}">No se hizo</button>`}
   if(b.status==='plan'&&cur===dkey(new Date())&&!activeB())acts=`<button class="ib y" data-act="start" data-id="${b.id}">Empezar</button>`+acts;
-  if(b.status!=='run'&&b.status!=='eval')acts+=`<button class="ib" data-act="edit" data-id="${b.id}">Editar</button>`;
+  if(b.status!=='run'&&b.status!=='eval'&&b.status!=='moved')acts+=`<button class="ib" data-act="edit" data-id="${b.id}">Editar</button>`;
   const f=b.fr?frById(cur,b.fr):null;
   const outside=f&&(toMin(b.start)<toMin(f.start)||toMin(b.start)+b.dur>toMin(f.end));
   return `<li class="blk"><div class="tm">${b.start}<small>${end}</small></div>
     <div><div class="nm">${esc(b.task)}</div>
     <div class="meta">${tag}tope ${fmtDur(b.dur)}${f?'':' · '+esc(b.area)}</div>
     ${b.goal?`<div class="meta"><b>Objetivo:</b> ${esc(b.goal)}</div>`:''}
+    ${b.carried&&b.status==='plan'?`<div class="meta">Viene del ${esc(parseD(b.carried).toLocaleDateString('es-AR',{weekday:'short',day:'numeric'}))}</div>`:''}
     ${outside&&b.status==='plan'?'<div class="warn">Se sale de la franja</div>':''}${extra}</div>
     <div class="acts">${acts}</div></li>`;
 }
@@ -589,11 +618,11 @@ function boxRow(b){
 function renderAgenda(){
   const bs=blocksOf(cur), fs=frOf(cur);
   const res=fs.reduce((s,f)=>s+frLen(f),0);
-  const plan=bs.filter(b=>b.status!=='skip').reduce((s,b)=>s+b.dur,0);
+  const plan=bs.filter(b=>!gone(b)).reduce((s,b)=>s+b.dur,0);
   $('planH').textContent=fs.length||bs.length?`Franjas y cajas · ${fmtDur(res)} reservados · ${fmtDur(plan)} en cajas`:'Franjas y cajas del día';
   let h='';
   for(const f of fs){
-    const inb=boxesIn(cur,f), used=inb.filter(b=>b.status!=='skip').reduce((s,b)=>s+b.dur,0), len=frLen(f);
+    const inb=boxesIn(cur,f), used=inb.filter(b=>!gone(b)).reduce((s,b)=>s+b.dur,0), len=frLen(f);
     const free=len-used;
     h+=`<div class="grp"><div class="gh" style="border-left-color:${colHex(f.color||'azul')}"><div>
         <div class="gt">${esc(f.name)}</div>
@@ -613,14 +642,14 @@ function renderAgenda(){
 }
 
 function stats(k){
-  const bs=(days[k]?.blocks||[]), fs=(days[k]?.franjas||[]);
+  const bs=(days[k]?.blocks||[]).filter(b=>b.status!=='moved'), fs=(days[k]?.franjas||[]);
   const done=bs.filter(b=>b.status==='done');
   const res=fs.reduce((s,f)=>s+frLen(f),0);
-  const plan=bs.filter(b=>b.status!=='skip').reduce((s,b)=>s+b.dur,0);
+  const plan=bs.filter(b=>!gone(b)).reduce((s,b)=>s+b.dur,0);
   const real=done.reduce((s,b)=>s+actualMin(b),0);
   const got=done.reduce((s,b)=>s+b.dur*b.progress/100,0);
   const avg=done.length?Math.round(done.reduce((s,b)=>s+b.progress,0)/done.length):0;
-  const inFr=bs.filter(b=>b.fr&&fs.some(f=>f.id===b.fr)&&b.status!=='skip').reduce((s,b)=>s+b.dur,0);
+  const inFr=bs.filter(b=>b.fr&&fs.some(f=>f.id===b.fr)&&!gone(b)).reduce((s,b)=>s+b.dur,0);
   const pr=(days[k]?.prio||[]).filter(p=>p.t);
   return{bs,fs,done,res,plan,real,got,avg,inFr,pr,prOk:pr.filter(p=>p.ok).length,skip:bs.filter(b=>b.status==='skip'||isLate(k,b)).length,resched:done.filter(b=>b.resched).length};
 }
@@ -637,9 +666,9 @@ function renderRes(){
     ['',fmtDur(s.real),'de foco real'],
     ['',s.resched,'cajas reprogramadas']
   ].map(([c,v,l])=>`<div class="kpi ${c}"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
-  const rows=s.fs.slice().sort((a,b)=>toMin(a.start)-toMin(b.start)).map(f=>{const ib=s.bs.filter(b=>b.fr===f.id);return{n:f.name,r:frLen(f),p:ib.filter(b=>b.status!=='skip').reduce((x,b)=>x+b.dur,0),g:ib.filter(b=>b.status==='done').reduce((x,b)=>x+b.dur*b.progress/100,0)}});
+  const rows=s.fs.slice().sort((a,b)=>toMin(a.start)-toMin(b.start)).map(f=>{const ib=s.bs.filter(b=>b.fr===f.id);return{n:f.name,r:frLen(f),p:ib.filter(b=>!gone(b)).reduce((x,b)=>x+b.dur,0),g:ib.filter(b=>b.status==='done').reduce((x,b)=>x+b.dur*b.progress/100,0)}});
   const loose=s.bs.filter(b=>!b.fr||!s.fs.some(f=>f.id===b.fr));
-  if(loose.length)rows.push({n:'Fuera de franja',r:0,p:loose.filter(b=>b.status!=='skip').reduce((x,b)=>x+b.dur,0),g:loose.filter(b=>b.status==='done').reduce((x,b)=>x+b.dur*b.progress/100,0)});
+  if(loose.length)rows.push({n:'Fuera de franja',r:0,p:loose.filter(b=>!gone(b)).reduce((x,b)=>x+b.dur,0),g:loose.filter(b=>b.status==='done').reduce((x,b)=>x+b.dur*b.progress/100,0)});
   const mx=Math.max(1,...rows.map(r=>Math.max(r.r,r.p)));
   $('byFr').innerHTML=rows.length?rows.map(r=>`<div class="hb"><span>${esc(r.n)}</span><div class="tr2"><i style="width:${r.p/mx*100}%"></i><b style="width:${r.g/mx*100}%"></b>${r.r?`<s style="width:${r.r/mx*100}%"></s>`:''}</div><span class="n">${Math.round(r.g)} / ${r.p}${r.r?' / '+r.r:''} min</span></div>`).join(''):'<p class="empty">Sin franjas ni cajas este día.</p>';
   const wk=[];const base=parseD(cur);
@@ -654,7 +683,7 @@ function summaryText(k){
   const d=parseD(k).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
   const lines=['Time Box · '+d,`Reservado ${fmtDur(s.res)} · en cajas ${fmtDur(s.plan)} · logrado ${s.plan?Math.round(s.got/s.plan*100):0}% · ${s.done.length}/${s.bs.length} cajas cerradas`];
   if(s.pr.length){lines.push('','Prioridades');s.pr.forEach(p=>lines.push(`  ${p.ok?'[x]':'[ ]'} ${p.t}`))}
-  const st=b=>b.status==='done'?b.progress+'%':b.status==='skip'?'no se hizo':b.status==='run'?'en curso':b.status==='eval'?'falta evaluar':isLate(k,b)?'sin hacer':'pendiente';
+  const st=b=>b.status==='done'?b.progress+'%':b.status==='skip'?'no se hizo':b.status==='moved'?'pasó al día siguiente':b.status==='run'?'en curso':b.status==='eval'?'falta evaluar':isLate(k,b)?'sin hacer':'pendiente';
   const box=b=>{lines.push(`  ${b.start}–${toHM(toMin(b.start)+b.dur)} · ${b.task} — ${st(b)}`);if(b.goal)lines.push('     Objetivo: '+b.goal);if(b.note)lines.push('     Hecho: '+b.note);if(b.next)lines.push('     Sigue: '+b.next)};
   for(const f of frOf(k)){lines.push('',`${f.start}–${f.end} · ${f.name} (${f.area})`);const ib=boxesIn(k,f);if(ib.length)ib.forEach(box);else lines.push('  Sin cajas')}
   const loose=blocksOf(k).filter(b=>!b.fr||!frById(k,b.fr));
@@ -876,7 +905,7 @@ document.addEventListener('click',e=>{
   else if(act==='skip'){const f=findB(id);f.b.status='skip';persist(f.k);render()}
   else if(act==='move'){
     const f=findB(id);const today=dkey(new Date());
-    if(f.k<today){f.b.status='skip';const nb={...f.b,id:uid(),status:'plan',from:f.b.id};delete nb.startedAt;delete nb.endedAt;nb.start=toHM(nextFree(today,f.b.dur));nb.fr=frAt(today,toMin(nb.start))?.id||'';day(today).blocks.push(nb);persist(f.k);persist(today);toast('Pasó a hoy a las '+nb.start)}
+    if(f.k<today){f.b.status='moved';f.b.movedTo=today;const nb={...f.b,id:'c'+f.b.id,status:'plan',from:f.b.id};delete nb.movedTo;delete nb.startedAt;delete nb.endedAt;nb.start=toHM(nextFree(today,f.b.dur));nb.fr=frAt(today,toMin(nb.start))?.id||'';day(today).blocks.push(nb);persist(f.k);persist(today);toast('Pasó a hoy a las '+nb.start)}
     else{f.b.start=toHM(nextFree(f.k,f.b.dur,f.b.fr));persist(f.k);toast('Movida a las '+f.b.start)}
     render();
   }
