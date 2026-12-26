@@ -19,9 +19,8 @@ Abrir: https://sergio-v69.github.io/Timeboxing/
 
 ## Menú de actividades pendientes
 
-El botón **☰ Pendientes** abre un menú con las actividades de tu planilla de Google, una pestaña por cada hoja (agenda, prioridades, temas, compras, pedidos, etc.), más una pestaña **Mías** para anotar lo que no está en la planilla.
+El botón **☰ Pendientes** abre tus actividades pendientes, con una pestaña por tema y secciones adentro (prioridades, temas, compras, etc.). Todo se edita en la app: agregar, cambiar, mover de sección, borrar, y crear o renombrar temas y secciones. No está vinculado a ninguna planilla.
 
 Cada actividad se puede pasar a **Tareas del día** (eligiendo hora y columna), convertir en una **caja**, o marcar como hecha.
 
-- En la copia de Claude, la app lee la planilla con tu conexión de Google Sheets (solo lectura).
-- En GitHub Pages no hay conexión con Google: bajá la planilla como Excel (Archivo › Descargar › Microsoft Excel) y cargala con el botón del menú. Queda guardada solo en ese navegador. Este repositorio no guarda ningún dato de la planilla.
+Las pendientes viajan con el respaldo: **Bajar respaldo** las incluye y **Cargar respaldo** las suma sin duplicar lo que ya está. Este repositorio no guarda ninguna actividad.
