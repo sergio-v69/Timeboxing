@@ -507,10 +507,31 @@ function carryOver(){
   persist(today);
   toast(moved.length===1?'Pasó a hoy 1 caja sin terminar':'Pasaron a hoy '+moved.length+' cajas sin terminar');
 }
+/* lo anotado fuera de 8 a 19 pasa a la primera fila libre de ese día */
+function fixCells(){
+  const lo=H0*60,hi=H1*60,msgs=[];
+  for(const k of Object.keys(days).sort()){
+    const cs=days[k].cells; if(!cs)continue;
+    const out=Object.keys(cs).filter(t=>{const m=toMin(t);return m<lo||m>hi}).sort();
+    if(!out.length)continue;
+    for(const t of out){
+      const c=cs[t]; delete cs[t];
+      const has=x=>x&&(x.t||x.c||x.d1?.length||x.d2?.length);
+      if(!has(c))continue;
+      let dest=null;
+      for(let m=lo;m<=hi;m+=30){if(!has(cs[toHM(m)])){dest=toHM(m);break}}
+      if(dest)cs[dest]={...c};
+      else{dest=toHM(lo);const d=cs[dest]||{};cs[dest]={...d,t:[d.t,c.t].filter(Boolean).join(' · '),c:d.c||c.c,d1:[...(d.d1||[]),...(c.d1||[])],d2:[...(d.d2||[]),...(c.d2||[])]}}
+      msgs.push(t+' → '+dest);
+    }
+    persist(k);
+  }
+  if(msgs.length)toast('Pasé lo anotado fuera de 8 a 19: '+msgs.join(', '));
+}
 let lastDay=dkey(new Date());
 const remoteMode=!!window.claude?.use;
 function render(){
-  if(remoteReady||!remoteMode){const t=dkey(new Date());if(t!==lastDay){if(cur===lastDay)cur=t;lastDay=t}carryOver()}
+  if(remoteReady||!remoteMode){const t=dkey(new Date());if(t!==lastDay){if(cur===lastDay)cur=t;lastDay=t}fixCells();carryOver()}
   const today=dkey(new Date());
   const d=parseD(cur);
   const rel=cur===today?'hoy, ':cur===dkey(new Date(Date.now()+864e5))?'mañana, ':cur===dkey(new Date(Date.now()-864e5))?'ayer, ':'';
@@ -634,12 +655,8 @@ function fitAll(root){for(const t of (root||document).querySelectorAll('.it'))fi
 function renderGrid(){
   renderPaint();
   const today=cur===dkey(new Date()), nm=nowMin();
-  let lo=H0*60,hi=H1*60;
-  for(const b of blocksOf(cur)){lo=Math.min(lo,Math.floor(toMin(b.start)/30)*30);hi=Math.max(hi,Math.ceil((toMin(b.start)+b.dur)/30)*30)}
-  for(const f of frOf(cur)){lo=Math.min(lo,Math.floor(toMin(f.start)/30)*30);hi=Math.max(hi,Math.ceil(toMin(f.end)/30)*30)}
-  for(const [k,c] of Object.entries(days[cur]?.cells||{})){const m=toMin(k);if(c.t||c.c||c.d1?.length||c.d2?.length){lo=Math.min(lo,m);hi=Math.max(hi,m+30)}}
   let h='';
-  for(let m=lo;m<Math.min(1440,hi);m+=30)h+=rowHTML(m,today&&nm>=m&&nm<m+30);
+  for(let m=H0*60;m<=H1*60;m+=30)h+=rowHTML(m,today&&nm>=m&&nm<m+30);
   $('tbody').innerHTML=h;
   fitAll($('tbody'));
   $('tb').classList.toggle('painting',paintColor!==null);

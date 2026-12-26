@@ -5,7 +5,7 @@ App web para organizar el día con dos capas:
 - **Franjas (time blocking):** se reserva un tramo de la agenda para un tema o proyecto amplio y se protege el foco.
 - **Cajas (timeboxing):** dentro de cada franja, una tarea con un objetivo acotado y un tope estricto. Al llegar al tope se evalúa el avance en lugar de extender, y lo que falta se reprograma en una caja nueva.
 
-La pantalla sigue el formato de una planilla Time Box: prioridades del día, descarga mental en hoja cuadriculada y la sección Tareas del día, de 8 a 19 h por media hora, con columnas Hora, Tema, Detalles y Más detalles. En las dos columnas de detalles se suman ítems dentro de la misma hora con el botón +. Cada fila se puede pintar de un color (tocando o deslizando).
+La pantalla sigue el formato de una planilla Time Box: prioridades del día, descarga mental en hoja cuadriculada y la sección Tareas del día, siempre de 8 a 19 h por media hora, con columnas Hora, Tema, Detalles y Más detalles. En las dos columnas de detalles se suman ítems dentro de la misma hora con el botón +. Cada fila se puede pintar de un color (tocando o deslizando).
 
 Las cajas que no se empezaron en días anteriores pasan solas al día de hoy, con su objetivo.
 
