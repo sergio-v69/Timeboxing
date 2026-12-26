@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Time Box</title>
-<meta name="claude:search" content="Planilla diaria de timeboxing con el formato clásico de Time Box: prioridades del día, descarga mental en hoja cuadriculada y grilla horaria de 5 a 23 h por media hora donde cada celda se puede pintar de un color y anotar. Suma franjas de time blocking para temas amplios y cajas con objetivo acotado y tope estricto, con temporizador, evaluación del avance al terminar y resumen de lo planeado contra lo logrado. Estilo de hoja impresa en blanco y negro con colores de resaltador, pensado para celular.">
+<meta name="claude:search" content="Planilla diaria de timeboxing con el formato clásico de Time Box: prioridades del día, descarga mental en hoja cuadriculada y grilla «Tareas del día» de 8 a 19 h por media hora, menú de actividades pendientes traídas de una planilla de Google donde cada celda se puede pintar de un color y anotar. Suma franjas de time blocking para temas amplios y cajas con objetivo acotado y tope estricto, con temporizador, evaluación del avance al terminar y resumen de lo planeado contra lo logrado. Estilo de hoja impresa en blanco y negro con colores de resaltador, pensado para celular.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -160,6 +160,30 @@ textarea{min-height:72px;resize:vertical}
 .pct .chip[aria-pressed=true]{background:var(--acc);color:var(--accink)}
 .sheet .row{margin-top:18px}
 .sheet .row .btn{flex:1}
+.pdlg{width:min(640px,100%)}
+.pdlg .sheet{display:flex;flex-direction:column;max-height:92vh;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.ptop{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.ptop .btn{flex:1;min-width:150px}
+.ptabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;flex:none}
+.ptabs .chip{white-space:nowrap}
+.ptabs .chip .n{margin-left:6px;font-size:12px;font-weight:700;background:var(--bg);border-radius:8px;padding:1px 6px}
+.ptabs .chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ptabs .chip[aria-pressed=true] .n{color:var(--ink)}
+.plist{overflow-y:auto;flex:1;min-height:120px;border-top:3px solid var(--line);margin-top:4px}
+.psec h4{margin:14px 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.pi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:9px 0;border-top:1px solid var(--thin)}
+.pi .tx{font-weight:600;overflow-wrap:anywhere;line-height:1.3}
+.pi .mt{font-size:13px;color:var(--mute);overflow-wrap:anywhere;margin-top:2px}
+.pi .in{display:inline-block;font-size:12px;font-weight:700;background:var(--acc);color:var(--accink);border-radius:6px;padding:0 6px;margin-top:3px}
+.pi .acts{display:flex;gap:4px}
+.pi .acts button{min-height:40px;min-width:40px;padding:0 10px;border-radius:9px;background:var(--plane2);font-weight:600;font-size:14px}
+.pi.ok .tx{text-decoration:line-through;color:var(--mute)}
+.padd{display:flex;gap:6px;margin:10px 0 4px}
+.padd input{flex:1;min-height:44px}
+.pempty{color:var(--mute);padding:14px 0;margin:0}
+.pmore{margin:10px 0 0;font-size:14px}
+.pmore summary{cursor:pointer;font-weight:600}
+.pmore input{width:100%;min-height:44px;margin-top:6px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 .toast.on{opacity:1}
 .foot{margin-top:24px;font-size:13px;color:var(--mute)}
@@ -273,10 +297,49 @@ textarea{min-height:72px;resize:vertical}
 </main>
 
 <div class="dock" id="dock">
+  <button class="btn q" id="pendBtn" aria-label="Menú de actividades pendientes">☰ Pendientes</button>
   <button class="btn q" id="addFr">+ Franja</button>
   <button class="btn" id="addBtn">+ Caja</button>
 </div>
 <div class="toast" id="toast" role="status"></div>
+
+<dialog id="dlgPend" class="pdlg" aria-labelledby="pTitle">
+  <div class="sheet">
+    <h3 id="pTitle">Actividades pendientes</h3>
+    <p class="sub" id="pSrc"></p>
+    <div class="ptop" id="pTop">
+      <button type="button" class="btn" id="pRefresh">Actualizar desde la planilla</button>
+      <button type="button" class="btn g" id="pLoad">Cargar planilla (.xlsx)</button>
+      <input type="file" id="pFile" accept=".xlsx,.xls,.ods,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
+    </div>
+    <div class="ptabs" id="pTabs" role="group" aria-label="Hojas"></div>
+    <div class="plist" id="pList"></div>
+    <details class="pmore" id="pMore">
+      <summary>Planilla de origen</summary>
+      <p class="hint" id="pHow"></p>
+      <label for="pUrl">Link de la planilla de Google</label>
+      <input id="pUrl" inputmode="url" autocomplete="off">
+      <div class="row" style="margin-top:8px"><a class="btn q" id="pOpen" target="_blank" rel="noopener" style="display:inline-grid;place-items:center;text-decoration:none">Abrir la planilla</a></div>
+    </details>
+    <div class="row" style="margin-top:12px"><button type="button" class="btn q" id="pClose" style="flex:1">Cerrar</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgPlace">
+  <form class="sheet" id="plForm" method="dialog">
+    <h3>Pasar a Tareas del día</h3>
+    <p class="sub" id="plText"></p>
+    <div class="two">
+      <div><label for="plH">Hora</label><select id="plH"></select></div>
+      <div><label for="plW">Columna</label><select id="plW"><option value="t">Tema</option><option value="d1">Detalles</option><option value="d2">Más detalles</option></select></div>
+    </div>
+    <p class="hint" id="plHint"></p>
+    <div class="row">
+      <button type="button" class="btn q" id="plCancel">Cancelar</button>
+      <button type="submit" class="btn">Poner en la grilla</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="dlgCell">
   <form class="sheet" id="cellForm" method="dialog">
@@ -428,8 +491,8 @@ async function flush(){
   try{await rdb.doc('data/users/'+ruid+'/'+k).set(JSON.parse(JSON.stringify(days[k])))}catch(e){pending.add(k);setTimeout(()=>{writing=false;flush()},4000);return}
   writing=false; flush();
 }
-const anyOpen=()=>['dlgBlock','dlgFr','dlgCell'].some(i=>$(i).open);
-const typing=()=>{const a=document.activeElement;return a&&(a.id==='dump'||/^pt\d$/.test(a.id)||a.classList?.contains('it'))};
+const anyOpen=()=>['dlgBlock','dlgFr','dlgCell','dlgPend','dlgPlace'].some(i=>$(i).open);
+const typing=()=>{const a=document.activeElement;return a&&(a.id==='dump'||/^pt\d$/.test(a.id)||a.classList?.contains('it')||a.id==='pNew'||a.id==='pUrl')};
 (async()=>{
   try{
     if(!window.claude?.use)return;
@@ -442,7 +505,8 @@ const typing=()=>{const a=document.activeElement;return a&&(a.id==='dump'||/^pt\
       const seen=new Set();
       for(const s of qs.docs){
         const r=s.data(); if(!r)continue;
-        const k=r.day||s.id; seen.add(k);
+        if(s.id==='pendientes'){if(!cache)pendRemote=true;mergePend(r);continue}
+        const k=r.day||s.id; if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue; seen.add(k);
         const L=days[k];
         if(!L||(r.updatedAt||0)>(L.updatedAt||0))days[k]=JSON.parse(JSON.stringify(r));
         else if(!cache&&(L.updatedAt||0)>(r.updatedAt||0))pending.add(k);
@@ -450,6 +514,7 @@ const typing=()=>{const a=document.activeElement;return a&&(a.id==='dump'||/^pt\
       if(!cache){
         for(const k in days)if(!seen.has(k)&&days[k].updatedAt)pending.add(k);
         remoteReady=true;
+        if(!pendRemote&&pend.updatedAt||pendLocalNewer)pushPend();
         $('syncNote').textContent='Los datos se guardan en tu cuenta y se ven en tus otros dispositivos.';
       }
       try{localStorage.setItem(LS,JSON.stringify({days}))}catch(e){}
@@ -1146,6 +1211,213 @@ function start(h){
   if(h.ev&&findB(h.ev.evalId)){const f=findB(h.ev.evalId);openEval(h.ev.evalId,!f.b.interrupted);$('eNote').value=h.ev.note||'';$('eNext').value=h.ev.next||'';if(h.ev.evalPct!==null&&h.ev.evalPct!==undefined)$('pctChips').querySelector('[data-pct="'+h.ev.evalPct+'"]')?.click();return}
   pendingEval();
 }
+/* ===== Menú de actividades pendientes (desde una planilla de Google) ===== */
+const PLS='timeboxing.pend';
+const SHEET_DEF='';/*SHEET_DEF*/
+const GS='Google Sheets';
+let pend={url:SHEET_DEF,src:null,done:{},mine:[],tab:'',updatedAt:0};
+try{const r=localStorage.getItem(PLS);if(r)pend={...pend,...JSON.parse(r)}}catch(e){}
+let pendRemote=false,pendLocalNewer=false,pBusyNow=false,pShowDone=false,pIdx={},placeItem=null;
+const sheetId=u=>(String(u||'').match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/)||[])[1]||'';
+const cl=v=>String(v??'').replace(/\s+/g,' ').trim();
+const isTime=v=>/^\d{1,2}:\d{2}(:\d{2})?$/.test(v);
+const hid=t=>{let h=2166136261;for(const ch of t){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return 'p'+(h>>>0).toString(36)};
+function storePend(){try{localStorage.setItem(PLS,JSON.stringify(pend))}catch(e){}}
+function pushPend(){pendLocalNewer=false;if(rdb&&remoteReady)rdb.doc('data/users/'+ruid+'/pendientes').set(JSON.parse(JSON.stringify(pend))).catch(()=>{})}
+function savePend(){pend.updatedAt=Date.now();storePend();pushPend()}
+function mergePend(r){
+  if((r.updatedAt||0)>(pend.updatedAt||0)){pend={...pend,...JSON.parse(JSON.stringify(r))};storePend();if($('dlgPend').open)renderPend()}
+  else if((pend.updatedAt||0)>(r.updatedAt||0))pendLocalNewer=true;
+}
+
+/* Lee una hoja (filas de texto) y arma secciones de pendientes */
+function parseSheet(name,rows){
+  rows=(rows||[]).map(r=>(r||[]).map(cl));
+  const at=(r,c)=>rows[r]?.[c]||'';
+  const secs=[];
+  const add=(t,it)=>{t=cl(String(t).replace(/:.*$/,''))||'Pendientes';let x=secs.find(z=>z.t===t);if(!x)secs.push(x={t,items:[]});if(!x.items.some(i=>i.text===it.text))x.items.push({id:hid(name+'|'+t+'|'+it.text),...it})};
+  const closed=v=>/cerrad|conclu|termin|finaliz|resuelt|hecho/i.test(v);
+  const hr=rows.findIndex((r,i)=>i<10&&r[0]==='N°');
+  if(hr>=0){
+    const H=rows[hr].map(h=>h.toLowerCase());
+    const ix=k=>H.findIndex(h=>h.startsWith(k));
+    const iP=ix('pedido'),iL=ix('lugar'),iE=ix('estado'),iN=ix('próxima'),iC=ix('fecha de cierre'),iA=ix('área'),iO=ix('obs');
+    for(let r=hr+1;r<rows.length;r++){
+      const n=at(r,0); if(!n)continue;
+      const est=iE>=0?at(r,iE):''; if(closed(est)||(iC>=0&&at(r,iC)))continue;
+      const text=(iP>=0&&at(r,iP))||(iL>=0&&at(r,iL)); if(!text)continue;
+      add(est||'Pendientes',{text,det:[iP>=0&&iL>=0?at(r,iL):'',iO>=0?at(r,iO):'',iN>=0&&at(r,iN)?'Próxima acción: '+at(r,iN):''].filter(Boolean).join(' · '),meta:n,area:iA>=0?at(r,iA):''});
+    }
+    return {name,sections:secs};
+  }
+  if(/^hora$/i.test(at(0,0)))for(let r=1;r<rows.length;r++){const h=at(r,0),v=at(r,1);if(isTime(h)&&v&&v!=='|')add('Agenda del día',{text:v,hour:toHM(toMin(h))})}
+  const R0=rows[0]||[];
+  for(let c=3;c<R0.length;c++){
+    let t=R0[c]; if(!t)continue;
+    if(at(1,c)==='N°'){
+      const H=[];for(let k=c;at(1,k);k++)H.push(at(1,k).toLowerCase());
+      const f=k=>H.findIndex(h=>h.startsWith(k));
+      const iL=f('lugar'),iP=f('pedido'),iO=f('obs'),iE=f('estado'),iD=f('días');
+      for(let r=2;r<rows.length;r++){
+        const n=at(r,c); if(!n)continue;
+        const est=iE>=0?at(r,c+iE):''; if(closed(est))continue;
+        const text=(iP>=0&&at(r,c+iP))||(iL>=0&&at(r,c+iL)); if(!text)continue;
+        add(t,{text,det:iO>=0?at(r,c+iO):'',meta:[n,est,iD>=0&&at(r,c+iD)?at(r,c+iD)+' días':''].filter(Boolean).join(' · ')});
+      }
+      c+=H.length-1; continue;
+    }
+    for(let r=1;r<rows.length;r++){
+      const v=at(r,c),n=at(r,c-1);
+      if(!v)continue;
+      if(!n&&at(r+1,c-1)==='1'){t=v;continue}
+      add(t,{text:v});
+    }
+  }
+  return {name,sections:secs};
+}
+
+/* Traer la planilla: en Claude por tu conexión con Google Sheets; en cualquier lado, desde un archivo */
+let mcpNs;
+async function getMcp(){if(mcpNs!==undefined)return mcpNs;mcpNs=null;try{if(window.claude?.use)mcpNs=await claude.use('mcp')}catch(e){}return mcpNs}
+const payloadOf=res=>{let p=res?.payload;if(p==null){const t=(res?.content||[]).find(b=>b.type==='text')?.text;try{p=JSON.parse(t)}catch(e){p=null}}if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}return p&&p.content&&!p.values&&!p.sheets?p.content:p};
+function errMsg(e){const c=e?.code||'';
+  if(c==='server_not_connected'||c==='server_not_found'||c==='selection_required')return 'Google Sheets no está conectado en tu cuenta de Claude.';
+  if(c==='needs_reauth')return 'Volvé a conectar Google Sheets en la configuración de Claude.';
+  if(c==='not_in_manifest'||c==='approval_required')return 'Hace falta que permitas leer la planilla.';
+  if(c==='blocked_by_policy')return 'Leer la planilla no está disponible acá.';
+  return 'No pude leer la planilla. Probá de nuevo en un rato.'}
+function pBusy(on,msg){pBusyNow=on;$('pRefresh').disabled=on;$('pLoad').disabled=on;if(on)$('pSrc').textContent=msg;else renderPend()}
+async function fetchSheets(){
+  if(pBusyNow)return;
+  const id=sheetId(pend.url); if(!id){toast('El link de la planilla no es válido');$('pMore').open=true;return}
+  pBusy(true,'Leyendo la planilla…');
+  try{
+    const m=await getMcp(); if(!m)throw {code:'server_not_connected'};
+    const meta=payloadOf(await m.callTool(GS,'get_spreadsheet',{spreadsheetId:id,fields:['properties.title','sheets.properties.title']}));
+    const names=(meta?.sheets||[]).map(x=>x.properties?.title).filter(Boolean);
+    if(!names.length)throw {code:'empty'};
+    const out=[];
+    for(const n of names){const v=payloadOf(await m.callTool(GS,'get_values',{spreadsheetId:id,range:`'${n.replace(/'/g,"''")}'!A1:AF400`}));out.push(parseSheet(n,v?.values||[]))}
+    if(!pend.src||!out.some(x=>x.name===pend.tab))pend.tab=out[0].name;
+    pend.src={title:cl(meta?.properties?.title)||'Planilla',sheets:out,at:Date.now(),via:'conector'};
+    savePend(); toast('Planilla actualizada: '+out.length+' hojas');
+  }catch(e){toast(errMsg(e))}
+  pBusy(false);
+}
+function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=()=>window.XLSX?ok(window.XLSX):ko(new Error('lib'));sc.onerror=()=>ko(new Error('lib'));document.head.appendChild(sc)})}
+const readAs=(f,how)=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(r.error);how==='buf'?r.readAsArrayBuffer(f):r.readAsText(f)});
+function parseCSV(t){t=String(t).replace(/^\ufeff/,'');const sep=(t.split('\n')[0].match(/;/g)||[]).length>(t.split('\n')[0].match(/,/g)||[]).length?';':',';const out=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"')q=true;else if(ch===sep){row.push(f);f=''}else if(ch==='\n'){row.push(f.replace(/\r$/,''));out.push(row);row=[];f=''}else f+=ch}
+  if(f||row.length){row.push(f);out.push(row)}return out}
+async function importSheetFile(f){
+  pBusy(true,'Leyendo el archivo…');
+  try{
+    const title=f.name.replace(/\.[^.]+$/,'');let out=[];
+    if(/\.csv$/i.test(f.name))out=[parseSheet(title,parseCSV(await readAs(f,'txt')))];
+    else{
+      const X=await loadXLSX();const wb=X.read(new Uint8Array(await readAs(f,'buf')),{type:'array'});
+      for(const n of wb.SheetNames){const ws=wb.Sheets[n];if(!ws['!ref'])continue;const e=X.utils.decode_range(ws['!ref']).e;
+        out.push(parseSheet(n,X.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',blankrows:true,range:X.utils.encode_range({s:{r:0,c:0},e})})))}
+    }
+    if(!out.length)throw new Error('vacío');
+    if(!pend.src||!out.some(x=>x.name===pend.tab))pend.tab=out[0].name;
+    pend.src={title,sheets:out,at:Date.now(),via:'archivo'};savePend();
+    toast(out.length===1?'Se cargó 1 hoja':'Se cargaron '+out.length+' hojas');
+  }catch(e){toast(e?.message==='lib'?'No pude abrir el lector de planillas. Revisá la conexión a internet.':'No pude leer el archivo. Bajalo de Google Sheets como Excel (.xlsx).')}
+  pBusy(false);
+}
+
+/* Dibujo del menú */
+function inDaySet(){const d=day(cur),S=new Set();for(const c of Object.values(d.cells||{})){if(c.t)S.add(c.t);for(const x of [...(c.d1||[]),...(c.d2||[])])S.add(x)}for(const b of d.blocks||[])if(!gone(b))S.add(b.task);return S}
+const fmtAt=ts=>{const d=new Date(ts),t=new Date();const same=dkey(d)===dkey(t);return (same?'hoy':d.toLocaleDateString('es-AR',{day:'numeric',month:'short'}))+' a las '+pad(d.getHours())+':'+pad(d.getMinutes())};
+function tabItems(t){if(t==='Mías')return [{t:'Mías',items:pend.mine||[]}];return pend.src?.sheets?.find(x=>x.name===t)?.sections||[]}
+const openCount=t=>tabItems(t).reduce((a,x)=>a+x.items.filter(i=>!pend.done[i.id]).length,0);
+function renderPend(){
+  const src=pend.src, tabs=[...(src?.sheets||[]).map(x=>x.name),'Mías'];
+  if(!tabs.includes(pend.tab))pend.tab=tabs[0];
+  if(!pBusyNow)$('pSrc').textContent=src?`${src.title}: ${src.via==='archivo'?'cargada desde un archivo':'leída de Google Sheets'} ${fmtAt(src.at)}.`:(remoteMode?'Tocá «Actualizar desde la planilla» para traer cada hoja.':'Cargá tu planilla bajada como Excel (.xlsx) para ver cada hoja.');
+  $('pRefresh').hidden=!remoteMode;
+  $('pLoad').textContent=remoteMode?'Cargar archivo':'Cargar planilla (.xlsx)';
+  $('pLoad').className=remoteMode?'btn g':'btn';
+  $('pHow').textContent=remoteMode?'La app lee esta planilla con tu conexión de Google Sheets. Nada se cambia en la planilla.':'En esta página no hay conexión con Google. Abrí tu planilla en Google Sheets, andá a Archivo › Descargar › Microsoft Excel (.xlsx) y cargá ese archivo con el botón de arriba. Si pegás acá el link, te queda el botón para abrirla. Todo queda guardado solo en este navegador.';
+  if(document.activeElement!==$('pUrl'))$('pUrl').value=pend.url||'';
+  const u=String(pend.url||'');const okU=/^https:\/\/docs\.google\.com\/spreadsheets\//.test(u);$('pOpen').style.display=okU?'inline-grid':'none';if(okU)$('pOpen').href=u;
+  $('pTabs').innerHTML=tabs.map(t=>`<button type="button" class="chip" data-tab="${esc(t)}" aria-pressed="${t===pend.tab}">${esc(t)}<span class="n">${openCount(t)}</span></button>`).join('');
+  const inDay=inDaySet(); pIdx={};
+  const row=(i,sheet)=>{pIdx[i.id]={...i,sheet};const ok=!!pend.done[i.id];
+    const mt=[i.hour?'Agenda '+i.hour:'',i.meta,i.det].filter(Boolean).join(' · ');
+    return `<div class="pi${ok?' ok':''}" data-id="${i.id}"><div><div class="tx">${esc(i.text)}</div>${mt?`<div class="mt">${esc(mt)}</div>`:''}${!ok&&inDay.has(i.text)?'<span class="in">En el día</span>':''}</div><div class="acts">${ok?`<button type="button" data-act="undo">Volver</button>`:`<button type="button" data-act="grid" aria-label="Pasar a Tareas del día">Grilla</button><button type="button" data-act="box" aria-label="Armar una caja">Caja</button><button type="button" data-act="done" aria-label="Marcar hecha">✓</button>`}${sheet==='Mías'?`<button type="button" data-act="del" aria-label="Borrar">✕</button>`:''}</div></div>`};
+  let h='';
+  if(pend.tab==='Mías')h+=`<div class="padd"><input id="pNew" maxlength="160" placeholder="Agregar una actividad pendiente" autocomplete="off" aria-label="Nueva actividad pendiente"><button type="button" class="btn" id="pAdd">Agregar</button></div>`;
+  const secs=tabItems(pend.tab); let doneN=0;
+  for(const x of secs){
+    const open=x.items.filter(i=>!pend.done[i.id]); doneN+=x.items.length-open.length;
+    if(!open.length)continue;
+    h+=`<div class="psec">${pend.tab==='Mías'?'':`<h4>${esc(x.t)}</h4>`}${open.map(i=>row(i,pend.tab)).join('')}</div>`;
+  }
+  if(!secs.some(x=>x.items.some(i=>!pend.done[i.id])))h+=`<p class="pempty">${pend.tab==='Mías'?'Anotá acá lo que no está en la planilla.':src?'No quedan pendientes en esta hoja.':'Todavía no hay datos de la planilla.'}</p>`;
+  if(doneN){h+=`<details class="pmore"${pShowDone?' open':''} id="pDoneBox"><summary>Hechas (${doneN})</summary>${secs.flatMap(x=>x.items.filter(i=>pend.done[i.id])).map(i=>row(i,pend.tab)).join('')}</details>`}
+  $('pList').innerHTML=h;
+}
+function openPend(){renderPend();$('dlgPend').showModal();if(remoteMode&&pend.src?.via==='conector'&&Date.now()-pend.src.at>15*60000)fetchSheets()}
+
+/* Pasar a la grilla */
+const hasCell=c=>c&&(c.t||c.d1?.length||c.d2?.length);
+function defaultSlot(it){
+  if(it.hour){const m=toMin(it.hour);if(m>=H0*60&&m<=H1*60&&m%30===0)return m}
+  const d=day(cur);let m=H0*60;
+  if(cur===dkey(new Date()))m=Math.max(m,Math.ceil(nowMin()/30)*30);
+  for(let s=m;s<=H1*60;s+=30)if(!d.cells[toHM(s)]?.t)return s;
+  return Math.min(Math.max(m,H0*60),H1*60);
+}
+function syncPlaceHint(){
+  const s=parseInt($('plH').value),c=day(cur).cells[toHM(s)];
+  $('plHint').textContent=c?.t?`A esa hora ya está «${c.t}». Si elegís Tema, va a Detalles.`:'';
+}
+function openPlace(id){
+  const it=pIdx[id]; if(!it)return; placeItem=it;
+  $('plText').textContent=it.text;
+  let o='';for(let s=H0*60;s<=H1*60;s+=30)o+=`<option value="${s}">${toHM(s)}</option>`;
+  $('plH').innerHTML=o; const s=defaultSlot(it); $('plH').value=s;
+  const c=day(cur).cells[toHM(s)];
+  $('plW').value=it.text.length>70||c?.t?'d1':'t';
+  syncPlaceHint(); $('dlgPlace').showModal();
+}
+function placeIt(text,s,w){
+  const d=day(cur),key=toHM(s),c=d.cells[key]||{};
+  if(w==='t'&&c.t&&c.t!==text)w='d1';
+  if(w==='t')setCell(s,{t:text});
+  else if(!(c[w]||[]).includes(text))setCell(s,{[w]:[...(c[w]||[]),text]});
+  persist(cur); render();
+  return w;
+}
+$('plH').onchange=syncPlaceHint;
+$('plCancel').onclick=()=>$('dlgPlace').close();
+$('plForm').addEventListener('submit',e=>{e.preventDefault();if(!placeItem)return;const s=parseInt($('plH').value);const w=placeIt(placeItem.text,s,$('plW').value);$('dlgPlace').close();renderPend();toast(`Quedó a las ${toHM(s)} en ${w==='t'?'Tema':w==='d1'?'Detalles':'Más detalles'}`+(cur===dkey(new Date())?'':' del '+parseD(cur).toLocaleDateString('es-AR',{weekday:'short',day:'numeric'})))});
+
+/* Acciones del menú */
+const AREAS=['Diaria','Desagües','Lagunas','Trámites','Personal','Otro'];
+$('pendBtn').onclick=openPend;
+$('pClose').onclick=()=>$('dlgPend').close();
+$('pRefresh').onclick=fetchSheets;
+$('pLoad').onclick=()=>$('pFile').click();
+$('pFile').onchange=e=>{const f=e.target.files?.[0];e.target.value='';if(f)importSheetFile(f)};
+$('pUrl').addEventListener('change',e=>{const v=e.target.value.trim();if(v&&!sheetId(v)){toast('Ese link no es de una planilla de Google');e.target.value=pend.url;return}pend.url=v||SHEET_DEF;savePend();renderPend()});
+$('pTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;pend.tab=b.dataset.tab;storePend();renderPend();$('pList').scrollTop=0});
+$('pList').addEventListener('toggle',e=>{if(e.target.id==='pDoneBox')pShowDone=e.target.open},true);
+function addMine(){const i=$('pNew');const v=cl(i.value);if(!v){i.focus();return}pend.mine=[{id:hid('m|'+v+'|'+Date.now()),text:v},...(pend.mine||[])];savePend();renderPend();$('pNew').focus()}
+$('pList').addEventListener('keydown',e=>{if(e.target.id==='pNew'&&e.key==='Enter'){e.preventDefault();addMine()}});
+$('pList').addEventListener('click',e=>{
+  if(e.target.id==='pAdd'){addMine();return}
+  const b=e.target.closest('[data-act]'); if(!b)return;
+  const id=b.closest('[data-id]')?.dataset.id, it=pIdx[id]; if(!it)return;
+  const a=b.dataset.act;
+  if(a==='grid')openPlace(id);
+  else if(a==='box'){$('dlgPend').close();openBlock(null,{task:it.text.slice(0,120),area:AREAS.includes(it.sheet)?it.sheet:AREAS.includes(it.area)?it.area:'Diaria',start:it.hour&&toMin(it.hour)>=H0*60?it.hour:undefined})}
+  else if(a==='done'){pend.done[id]=Date.now();savePend();renderPend();toast('Marcada como hecha')}
+  else if(a==='undo'){delete pend.done[id];savePend();renderPend()}
+  else if(a==='del'){pend.mine=(pend.mine||[]).filter(x=>x.id!==id);delete pend.done[id];savePend();renderPend()}
+});
 setInterval(()=>{if(activeB())tick()},1000);
 setInterval(()=>{if(!anyOpen()&&!painting&&!typing())render()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(activeB())tick();if(!anyOpen()&&!painting)render();pendingEval()}});

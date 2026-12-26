@@ -16,3 +16,12 @@ Incluye temporizador con aviso, copia de franjas de un día a otro y resumen de 
 Los datos se guardan en el navegador del dispositivo (localStorage).
 
 Abrir: https://sergio-v69.github.io/Timeboxing/
+
+## Menú de actividades pendientes
+
+El botón **☰ Pendientes** abre un menú con las actividades de tu planilla de Google, una pestaña por cada hoja (agenda, prioridades, temas, compras, pedidos, etc.), más una pestaña **Mías** para anotar lo que no está en la planilla.
+
+Cada actividad se puede pasar a **Tareas del día** (eligiendo hora y columna), convertir en una **caja**, o marcar como hecha.
+
+- En la copia de Claude, la app lee la planilla con tu conexión de Google Sheets (solo lectura).
+- En GitHub Pages no hay conexión con Google: bajá la planilla como Excel (Archivo › Descargar › Microsoft Excel) y cargala con el botón del menú. Queda guardada solo en ese navegador. Este repositorio no guarda ningún dato de la planilla.
